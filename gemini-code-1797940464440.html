@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Неоновый Арканоид</title>
+  <style>
+    :root {
+      --bg: #070714;
+      --panel: #101028;
+      --cyan: #00f5ff;
+      --pink: #ff007f;
+      --green: #39ff14;
+      --yellow: #ffe600;
+      --purple: #b026ff;
+      --text: #e8f0ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #121238 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 10px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(16, 16, 40, 0.85);
+      border: 1px solid rgba(0, 245, 255, 0.35);
+      box-shadow: 0 0 18px rgba(0, 245, 255, 0.15);
+      border-radius: 12px;
+      padding: 10px 18px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .hud span b {
+      color: var(--cyan);
+      text-shadow: 0 0 8px var(--cyan);
+      font-size: 16px;
+    }
+
+    .hud .lives b {
+      color: var(--pink);
+      text-shadow: 0 0 8px var(--pink);
+    }
+
+    .btn-icon {
+      background: transparent;
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      color: var(--cyan);
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .btn-icon:hover {
+      background: rgba(0, 245, 255, 0.15);
+      box-shadow: 0 0 10px rgba(0, 245, 255, 0.4);
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(0, 245, 255, 0.5);
+      box-shadow: 0 0 30px rgba(0, 245, 255, 0.22), inset 0 0 20px rgba(0, 0, 0, 0.8);
+      background: #050510;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      cursor: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 7, 20, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.25s;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h1 {
+      font-size: clamp(28px, 5vw, 48px);
+      color: var(--cyan);
+      text-shadow: 0 0 15px var(--cyan), 0 0 35px rgba(0, 245, 255, 0.6);
+      margin-bottom: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .overlay p {
+      color: #c2d4ff;
+      max-width: 460px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+      font-size: 15px;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      color: #fff;
+      border: none;
+      padding: 13px 34px;
+      font-size: 17px;
+      font-weight: 700;
+      border-radius: 30px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      box-shadow: 0 0 20px rgba(255, 0, 127, 0.55);
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+
+    .btn-start:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 28px rgba(255, 0, 127, 0.85);
+    }
+
+    .controls-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #7c8db8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="hud-group">
+      <span>СЧЁТ: <b id="scoreEl">0</b></span>
+      <span>РЕКОРД: <b id="bestEl">0</b></span>
+      <span>УРОВЕНЬ: <b id="levelEl">1</b>/5</span>
+    </div>
+    <div class="hud-group">
+      <span class="lives">ЖИЗНИ: <b id="livesEl">3</b></span>
+      <button class="btn-icon" id="soundBtn" title="Включить/выключить звук">🔊</button>
+      <button class="btn-icon" id="pauseBtn" title="Пауза">⏸</button>
+    </div>
+  </div>
+
+  <div class="game-wrapper">
+    <canvas id="gameCanvas" width="800" height="540"></canvas>
+
+    <div class="overlay" id="overlay">
+      <h1 id="overlayTitle">Неоновый Арканоид</h1>
+      <p id="overlayDesc">
+        Разбивай неоновые блоки, лови бонусы (широкая платформа, мульти-мяч, замедление, доп. жизнь) и пройди все 5 уровней!
+      </p>
+      <button class="btn-start" id="startBtn">Играть</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    Управление: ← → / A D / мышь или палец на экране • Пробел — запуск мяча • P — пауза
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('scoreEl');
+    const bestEl = document.getElementById('bestEl');
+    const levelEl = document.getElementById('levelEl');
+    const livesEl = document.getElementById('livesEl');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const startBtn = document.getElementById('startBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+
+    // Web Audio API (синтезированные звуки)
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function playSound(freq, type = 'sine', duration = 0.08, volume = 0.08) {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    // Состояние игры
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('neon_arkanoid_best') || '0', 10);
+    let lives = 3;
+    let level = 1;
+    let state = 'menu'; // menu | playing | paused | gameover | victory
+    let shakeTime = 0;
+    let shakeIntensity = 0;
+    let slowTimer = 0;
+    let wideTimer = 0;
+
+    bestEl.textContent = bestScore;
+
+    // Платформа
+    const paddle = {
+      baseWidth: 120,
+      width: 120,
+      height: 14,
+      x: (canvas.width - 120) / 2,
+      y: canvas.height - 34,
+      speed: 8,
+      dx: 0
+    };
+
+    let balls = [];
+    let bricks = [];
+    let particles = [];
+    let powerups = [];
+
+    // Типы блоков: 0 - пусто, 1 - обычный (1 хп), 2 - прочный (2 хп), 3 - супер (3 хп), 9 - неразрушимый
+    const LEVELS = [
+      [
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [0,1,1,2,2,2,2,1,1,0],
+        [0,0,1,1,1,1,1,1,0,0]
+      ],
+      [
+        [2,2,2,2,2,2,2,2,2,2],
+        [1,0,1,1,2,2,1,1,0,1],
+        [1,1,2,1,1,1,1,2,1,1],
+        [9,1,1,1,0,0,1,1,1,9],
+        [0,0,1,1,1,1,1,1,0,0]
+      ],
+      [
+        [0,3,3,2,2,2,2,3,3,0],
+        [2,2,9,1,1,1,1,9,2,2],
+        [1,2,1,2,3,3,2,1,2,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [0,1,1,0,2,2,0,1,1,0]
+      ],
+      [
+        [9,2,2,2,3,3,2,2,2,9],
+        [2,3,1,1,2,2,1,1,3,2],
+        [1,2,9,2,1,1,2,9,2,1],
+        [1,1,2,3,2,2,3,2,1,1],
+        [2,1,1,1,1,1,1,1,1,2]
+      ],
+      [
+        [3,3,9,3,3,3,3,9,3,3],
+        [3,2,2,2,3,3,2,2,2,3],
+        [9,2,3,2,2,2,2,3,2,9],
+        [2,2,2,9,1,1,9,2,2,2],
+        [1,2,1,2,2,2,2,1,2,1],
+        [1,1,1,1,1,1,1,1,1,1]
+      ]
+    ];
+
+    const COLORS = {
+      1: '#00f5ff',
+      2: '#b026ff',
+      3: '#ff007f',
+      9: '#687494'
+    };
+
+    function buildLevel(lvl) {
+      bricks = [];
+      const map = LEVELS[lvl - 1];
+      const cols = 10;
+      const padding = 8;
+      const offsetX = 32;
+      const offsetY = 54;
+      const brickW = (canvas.width - offsetX * 2 - padding * (cols - 1)) / cols;
+      const brickH = 22;
+
+      for (let r = 0; r < map.length; r++) {
+        for (let c = 0; c < map[r].length; c++) {
+          const type = map[r][c];
+          if (type === 0) continue;
+          bricks.push({
+            x: offsetX + c * (brickW + padding),
+            y: offsetY + r * (brickH + padding),
+            w: brickW,
+            h: brickH,
+            hp: type === 9 ? Infinity : type,
+            maxHp: type,
+            type
+          });
+        }
+      }
+    }
+
+    function createBall(x, y, stuck = true, dx = 3.8, dy = -4.6) {
+      return { x, y, r: 8, dx, dy, stuck };
+    }
+
+    function resetBallOnPaddle() {
+      balls = [createBall(paddle.x + paddle.width / 2, paddle.y - 10, true)];
+    }
+
+    function startGame() {
+      score = 0;
+      lives = 3;
+      level = 1;
+      slowTimer = 0;
+      wideTimer = 0;
+      paddle.width = paddle.baseWidth;
+      paddle.x = (canvas.width - paddle.width) / 2;
+      particles = [];
+      powerups = [];
+      buildLevel(level);
+      resetBallOnPaddle();
+      updateHud();
+      state = 'playing';
+      overlay.classList.add('hidden');
+      pauseBtn.textContent = '⏸';
+    }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('neon_arkanoid_best', String(bestScore));
+      }
+      bestEl.textContent = bestScore;
+      levelEl.textContent = level;
+      livesEl.textContent = lives;
+    }
+
+    function triggerShake(intensity = 5, time = 0.14) {
+      shakeIntensity = intensity;
+      shakeTime = time;
+    }
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 4;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          color,
+          size: 2 + Math.random() * 3.5
+        });
+      }
+    }
+
+    function spawnPowerup(x, y) {
+      if (Math.random() > 0.24) return;
+      const types = ['wide', 'multi', 'slow', 'life'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const meta = {
+        wide:  { color: '#39ff14', label: '↔' },
+        multi: { color: '#00f5ff', label: '×3' },
+        slow:  { color: '#ffe600', label: '⏱' },
+        life:  { color: '#ff007f', label: '♥' }
+      }[type];
+      powerups.push({ x, y, w: 30, h: 18, dy: 2.3, type, ...meta });
+    }
+
+    function applyPowerup(type) {
+      playSound(640, 'triangle', 0.15, 0.1);
+      if (type === 'wide') {
+        wideTimer = 10;
+        paddle.width = 185;
+      } else if (type === 'slow') {
+        slowTimer = 8;
+      } else if (type === 'life') {
+        lives = Math.min(lives + 1, 5);
+        updateHud();
+      } else if (type === 'multi') {
+        const source = balls[0];
+        if (source) {
+          balls.push(createBall(source.x, source.y, false, -source.dx - 1, -Math.abs(source.dy)));
+          balls.push(createBall(source.x, source.y, false, source.dx + 1, -Math.abs(source.dy)));
+        }
+      }
+    }
+
+    function togglePause() {
+      if (state === 'playing') {
+        state = 'paused';
+        pauseBtn.textContent = '▶';
+        overlayTitle.textContent = 'Пауза';
+        overlayDesc.textContent = 'Нажмите «Продолжить» или клавишу P, чтобы вернуться в игру.';
+        startBtn.textContent = 'Продолжить';
+        overlay.classList.remove('hidden');
+      } else if (state === 'paused') {
+        state = 'playing';
+        pauseBtn.textContent = '⏸';
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function showEndScreen(victory) {
+      state = victory ? 'victory' : 'gameover';
+      overlayTitle.textContent = victory ? 'Победа! 🏆' : 'Игра окончена';
+      overlayDesc.textContent = victory
+        ? `Вы прошли все 5 уровней! Итоговый счёт: ${score} (рекорд: ${bestScore}).`
+        : `Ваш счёт: ${score}. Рекорд: ${bestScore}. Попробуете побить его?`;
+      startBtn.textContent = 'Сыграть ещё';
+      overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (state === 'paused') {
+        togglePause();
+      } else {
+        startGame();
+      }
+    });
+
+    pauseBtn.addEventListener('click', togglePause);
+
+    // Управление
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && state === 'playing') {
+        balls.forEach(b => {
+          if (b.stuck) {
+            b.stuck = false;
+            playSound(420, 'sine', 0.08, 0.09);
+          }
+        });
+      }
+      if (e.code === 'KeyP' && (state === 'playing' || state === 'paused')) {
+        togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    function movePaddleToClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const mouseX = (clientX - rect.left) * scaleX;
+      paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, mouseX - paddle.width / 2));
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (state === 'playing') movePaddleToClientX(e.clientX);
+    });
+
+    canvas.addEventListener('click', () => {
+      if (state === 'playing') {
+        balls.forEach(b => { if (b.stuck) b.stuck = false; });
+      }
+    });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state !== 'playing') return;
+      e.preventDefault();
+      movePaddleToClientX(e.touches[0].clientX);
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (state !== 'playing') return;
+      movePaddleToClientX(e.touches[0].clientX);
+      balls.forEach(b => { if (b.stuck) b.stuck = false; });
+    }, { passive: true });
+
+    // Основной цикл
+    let lastTime = performance.now();
+
+    function update(dt) {
+      if (state !== 'playing') return;
+
+      // Таймеры бонусов
+      if (wideTimer > 0) {
+        wideTimer -= dt;
+        if (wideTimer <= 0) paddle.width = paddle.baseWidth;
+      }
+      if (slowTimer > 0) slowTimer -= dt;
+      if (shakeTime > 0) shakeTime -= dt;
+
+      // Движение платформы с клавиатуры
+      if (keys['ArrowLeft'] || keys['KeyA']) paddle.x -= paddle.speed;
+      if (keys['ArrowRight'] || keys['KeyD']) paddle.x += paddle.speed;
+      paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, paddle.x));
+
+      const speedFactor = slowTimer > 0 ? 0.65 : 1;
+
+      // Обновление мячей
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        if (b.stuck) {
+          b.x = paddle.x + paddle.width / 2;
+          b.y = paddle.y - b.r - 2;
+          continue;
+        }
+
+        b.x += b.dx * speedFactor;
+        b.y += b.dy * speedFactor;
+
+        // Стены
+        if (b.x - b.r < 0) { b.x = b.r; b.dx *= -1; playSound(280, 'square', 0.04, 0.04); }
+        if (b.x + b.r > canvas.width) { b.x = canvas.width - b.r; b.dx *= -1; playSound(280, 'square', 0.04, 0.04); }
+        if (b.y - b.r < 0) { b.y = b.r; b.dy *= -1; playSound(3
